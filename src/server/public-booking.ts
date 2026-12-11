@@ -31,6 +31,8 @@ export const guestBookingSchema = z.object({
   customer: customerInputSchema.omit({ notes: true }).transform((c) => ({ ...c, notes: null })).optional(),
   partySize: partySchema,
   areaId: areaIdSchema,
+  /** UPI reference, required when the area has a booking amount (checked in the route). */
+  paymentRef: z.string().optional().nullable(),
   startsAt: z.iso.datetime({ offset: true, error: "Please choose a time" }),
   specialRequests: z
     .string()
@@ -50,7 +52,7 @@ export const lookupSchema = z.object({
 export const GUEST_BOOKING_SELECT = `
   SELECT r.id AS reference, c.full_name AS "name", r.party_size AS "partySize", r.starts_at AS "startsAt",
          r.status, r.special_requests AS "specialRequests", a.name AS "areaName",
-         r.booking_fee::float8 AS "bookingFee"
+         r.booking_fee::float8 AS "bookingFee", r.payment_status AS "paymentStatus", r.payment_ref AS "paymentRef"
     FROM reservations r
     JOIN customers c ON c.id = r.customer_id
     LEFT JOIN restaurant_tables t ON t.id = r.table_id

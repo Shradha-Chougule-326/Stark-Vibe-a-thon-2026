@@ -41,8 +41,8 @@ export const POST = authorize("bookings.manage", async (request: Request) => {
     }
     if (input.tableId) await lockTableForParty(client, input.tableId, input.partySize, false);
     const { rows } = await client.query<{ id: number }>(
-      `INSERT INTO reservations (customer_id, table_id, party_size, starts_at, ends_at, status, source, special_requests, booking_fee)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      `INSERT INTO reservations (customer_id, table_id, party_size, starts_at, ends_at, status, source, special_requests, booking_fee, payment_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9 > 0 THEN 'due' ELSE 'not_required' END::payment_status) RETURNING id`,
       [customerId, input.tableId ?? null, input.partySize, startsAt, endsAt, input.status, input.source, input.specialRequests,
        await bookingFeeFor(client, input.tableId, input.source)],
     );

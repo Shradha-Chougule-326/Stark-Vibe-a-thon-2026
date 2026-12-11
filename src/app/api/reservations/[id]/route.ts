@@ -32,7 +32,11 @@ export const PUT = authorize("bookings.manage", async (request: Request, ctx: Ro
       `UPDATE reservations
           SET customer_id = $2, table_id = $3, party_size = $4, starts_at = $5, ends_at = $6,
               status = $7, source = $8, special_requests = $9,
-              booking_fee = $10
+              booking_fee = $10,
+              -- Keep a payment already made; otherwise the amount is due (or not needed at all).
+              payment_status = CASE WHEN $10 = 0 THEN 'not_required'
+                                    WHEN payment_status IN ('submitted', 'verified') THEN payment_status
+                                    ELSE 'due' END::payment_status
         WHERE id = $1`,
       [id, customerId, input.tableId ?? null, input.partySize, startsAt, endsAt, input.status, input.source, input.specialRequests,
        await bookingFeeFor(client, input.tableId, input.source)],

@@ -24,6 +24,8 @@ export const RESERVATION_SELECT = `
          r.source,
          r.special_requests AS "specialRequests",
          r.booking_fee::float8 AS "bookingFee",
+         r.payment_status   AS "paymentStatus",
+         r.payment_ref      AS "paymentRef",
          r.seated_at        AS "seatedAt",
          r.completed_at     AS "completedAt",
          r.created_at       AS "createdAt"

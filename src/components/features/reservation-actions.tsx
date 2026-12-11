@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, LayoutGrid, CheckCircle2, MoreHorizontal, Pencil, UserX, Users, XCircle } from "lucide-react";
+import { CalendarCheck, IndianRupee, LayoutGrid, CheckCircle2, MoreHorizontal, Pencil, UserX, Users, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import type { Reservation } from "@/lib/types";
 import { ReservationFormDialog } from "./reservation-form-dialog";
 import { SeatDialog } from "./seat-dialog";
 
-type Action = "confirm" | "seat" | "complete" | "cancel" | "no_show";
+type Action = "confirm" | "seat" | "complete" | "cancel" | "no_show" | "mark_paid";
 
 export async function runReservationAction(id: number, action: Action, tableId?: number) {
   return apiFetch<Reservation>(`/api/reservations/${id}/action`, { method: "POST", body: { action, tableId } });
@@ -49,6 +49,7 @@ export function ReservationActions({ reservation: r, onChanged }: { reservation:
         complete: `Thank you! The table is now marked for cleaning.`,
         cancel: `Booking for ${r.customerName} has been cancelled. The table is free again.`,
         no_show: `Marked that ${r.customerName} didn't come. The table is free again.`,
+        mark_paid: `Booking amount from ${r.customerName} marked as paid. Deduct it from the final bill.`,
       }[action];
       toast.success(message);
       onChanged();
@@ -75,8 +76,16 @@ export function ReservationActions({ reservation: r, onChanged }: { reservation:
       </Button>
     ) : null;
 
+  const canMarkPaid = r.bookingFee > 0 && (r.paymentStatus === "due" || r.paymentStatus === "submitted") && r.status !== "cancelled" && r.status !== "no_show";
+
   return (
     <div className="flex items-center justify-end gap-1.5">
+      {canMarkPaid && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("mark_paid").catch(() => {})}
+          title={r.paymentRef ? `Check UPI reference ${r.paymentRef} in your bank app first` : "Use when the guest has paid"}>
+          <IndianRupee aria-hidden="true" /> Payment received
+        </Button>
+      )}
       {primary}
       {upcoming && (
         <DropdownMenu>

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Notice } from "@/components/app/notice";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/app/states";
-import { StatusBadge } from "@/components/app/status-badge";
+import { PaymentBadge, StatusBadge } from "@/components/app/status-badge";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -16,7 +16,7 @@ import { apiFetch, errorMessage } from "@/lib/api-client";
 import { formatLongDate, formatTime, toDateInput } from "@/lib/datetime";
 import { formatMoney } from "@/lib/format";
 import { RESTAURANT } from "@/lib/restaurant-config";
-import type { ReservationStatus } from "@/lib/types";
+import type { PaymentStatus, ReservationStatus } from "@/lib/types";
 import { BookingWidget } from "./booking-widget";
 
 interface MyBookingRow {
@@ -27,6 +27,8 @@ interface MyBookingRow {
   specialRequests: string | null;
   areaName: string | null;
   bookingFee: number;
+  paymentStatus: PaymentStatus;
+  paymentRef: string | null;
 }
 
 /** A signed-in guest's page: their bookings on the left, "book again" on the right. */
@@ -77,7 +79,10 @@ export function AccountView() {
                         <span>Booking no. {b.reference}</span>
                       </p>
                       {b.bookingFee > 0 && (
-                        <p className="mt-1 text-sm">Booking amount <strong>{formatMoney(b.bookingFee)}</strong>. {RESTAURANT.bookingFeeNote}</p>
+                        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                          Booking amount <strong>{formatMoney(b.bookingFee)}</strong> <PaymentBadge status={b.paymentStatus} />
+                          <span className="text-muted-foreground">Deducted from your final bill.</span>
+                        </p>
                       )}
                       {b.specialRequests && <p className="mt-1 text-sm">Your note: “{b.specialRequests}”</p>}
                     </div>

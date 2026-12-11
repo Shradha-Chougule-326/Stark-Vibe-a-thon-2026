@@ -10,6 +10,9 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 export const RESERVATION_SOURCES = ["phone", "online", "walk_in"] as const;
 export type ReservationSource = (typeof RESERVATION_SOURCES)[number];
 
+export const PAYMENT_STATUSES = ["not_required", "due", "submitted", "verified"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
 export const WAITLIST_STATUSES = ["waiting", "notified", "seated", "cancelled"] as const;
 export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number];
 
@@ -69,6 +72,9 @@ export interface Reservation {
   specialRequests: string | null;
   /** Amount (₹) fixed at booking time. */
   bookingFee: number;
+  paymentStatus: PaymentStatus;
+  /** UPI transaction reference given by the guest. */
+  paymentRef: string | null;
   seatedAt: string | null;
   completedAt: string | null;
   createdAt: string;

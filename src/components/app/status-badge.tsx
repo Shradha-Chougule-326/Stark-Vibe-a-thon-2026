@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ReservationStatus, TableStatus, WaitlistStatus } from "@/lib/types";
+import type { PaymentStatus, ReservationStatus, TableStatus, WaitlistStatus } from "@/lib/types";
 
 type Tone = "success" | "warning" | "danger" | "info" | "primary" | "neutral";
 
@@ -56,6 +56,18 @@ export const WAITLIST_STATUS_META: Record<WaitlistStatus, Meta> = {
   seated: { label: "Seated", tone: "success", icon: Users },
   cancelled: { label: "Left", tone: "neutral", icon: Ban },
 };
+
+export const PAYMENT_STATUS_META: Record<PaymentStatus, Meta> = {
+  not_required: { label: "No amount", tone: "neutral", icon: Ban },
+  due: { label: "To pay at restaurant", tone: "warning", icon: Clock },
+  submitted: { label: "Paid by UPI, to check", tone: "info", icon: BellRing },
+  verified: { label: "Paid", tone: "success", icon: CheckCircle2 },
+};
+
+export function PaymentBadge({ status, className }: { status: PaymentStatus; className?: string }) {
+  const meta = PAYMENT_STATUS_META[status];
+  return <ToneBadge tone={meta.tone} icon={meta.icon} className={className}>{meta.label}</ToneBadge>;
+}
 
 export function ToneBadge({
   tone,

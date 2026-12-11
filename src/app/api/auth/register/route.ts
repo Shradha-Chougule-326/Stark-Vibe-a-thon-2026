@@ -1,16 +1,8 @@
-import { z } from "zod";
 import { conflict, handle, parseOrThrow, readJson } from "@/lib/api";
 import { hashPassword } from "@/lib/auth";
 import { queryOne, withTransaction } from "@/lib/db";
-import { passwordSchema, phoneSchema } from "@/lib/validation";
+import { registerSchema } from "@/lib/validation";
 import { signedInResponse } from "@/server/session";
-
-const registerSchema = z.object({
-  fullName: z.string().trim().min(2, "Please enter your name").max(120),
-  email: z.string().trim().toLowerCase().pipe(z.email("Please enter a valid email, e.g. name@example.com")),
-  phone: phoneSchema,
-  password: passwordSchema,
-});
 
 /** Guest sign-up. Creates (or links) the guest's customer record and signs them in. */
 export const POST = handle(async (request: Request) => {

@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck, CheckCircle2, Clock, IndianRupee, Loader2, MapPin, Minus, Plus, Users } from "lucide-react";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { z } from "zod";
+import { FormField } from "@/components/app/form-field";
 import { Notice } from "@/components/app/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +14,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApi } from "@/hooks/use-api";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useFormValidation } from "@/hooks/use-form-validation";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/api-client";
 import { addDays, formatLongDate, formatTime, parseDateInput, toDateInput } from "@/lib/datetime";
 import { formatMoney } from "@/lib/format";
 import { RESTAURANT } from "@/lib/restaurant-config";
 import type { PublicArea } from "@/lib/types";
+import { customerInputSchema, phoneSchema, upiRefSchema } from "@/lib/validation";
+import { PaymentScanner } from "./payment-scanner";
 import { cn } from "@/lib/utils";
 
 interface Slot {
@@ -32,6 +36,8 @@ interface GuestBooking {
   status: string;
   areaName: string | null;
   bookingFee: number;
+  paymentStatus: string;
+  paymentRef: string | null;
 }
 
 const dayChipFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -47,8 +53,7 @@ export function BookingWidget({ onBooked }: { onBooked?: () => void } = {}) {
   const [people, setPeople] = useState(2);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState<string | null>(null);
-  const [form, setForm] = useState({ fullName: "", phone: "", email: "", specialRequests: "" });
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  const [form, setForm] = useState({ fullName: "", phone: "", email: "", specialRequests: "", paymentRef: "" });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState<GuestBooking | null>(null);
@@ -71,11 +76,23 @@ export function BookingWidget({ onBooked }: { onBooked?: () => void } = {}) {
   const chooseDate = (d: string) => { setDate(d); setTime(null); };
   const choosePeople = (n: number) => { setPeople(Math.min(RESTAURANT.maxOnlinePartySize, Math.max(1, n))); setTime(null); };
 
+  // Field-level validation for the details + payment steps (same rules as the server).
+  const needsPayment = !!area && area.bookingFee > 0;
+  const detailsSchema = z.object({
+    ...(asGuest ? {} : { fullName: customerInputSchema.shape.fullName, phone: phoneSchema, email: customerInputSchema.shape.email }),
+    specialRequests: z.string().max(500, "Please keep this under 500 characters"),
+    ...(needsPayment ? { paymentRef: upiRefSchema } : {}),
+  });
+  const v = useFormValidation(detailsSchema, form);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!time) return;
+    if (!v.validateAll()) {
+      setMessage("Please check the fields marked in red.");
+      return;
+    }
     setBusy(true);
-    setErrors({});
     setMessage(null);
     try {
       const result = await apiFetch<GuestBooking>("/api/public/bookings", {
@@ -87,13 +104,15 @@ export function BookingWidget({ onBooked }: { onBooked?: () => void } = {}) {
           areaId: area?.id,
           startsAt: time,
           specialRequests: form.specialRequests,
+          paymentRef: needsPayment ? form.paymentRef : undefined,
         },
       });
       setBooked(result);
       onBooked?.();
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setErrors(err.fieldErrors);
+        // Server keys look like "customer.phone"; the form uses "phone".
+        v.setServerErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, m]) => [k.replace(/^customer\./, ""), m])));
         if (err.status === 409) { setTime(null); setSlotVersion((v) => v + 1); } // that time just went; refresh the list
       }
       setMessage(errorMessage(err));
@@ -120,14 +139,16 @@ export function BookingWidget({ onBooked }: { onBooked?: () => void } = {}) {
           <Detail label="Booking amount" value={formatMoney(booked.bookingFee)} strong />
         </dl>
         {booked.bookingFee > 0 && (
-          <Notice tone="info" className="mt-4" title={`Booking amount: ${formatMoney(booked.bookingFee)}`}>{RESTAURANT.bookingFeeNote}</Notice>
+          <Notice tone="success" className="mt-4" title={`Payment of ${formatMoney(booked.bookingFee)} sent (UPI ref ${booked.paymentRef})`}>
+            Our team will confirm it shortly. This amount is deducted from your final bill.
+          </Notice>
         )}
         <Notice tone="tip" className="mt-4">
           Please keep your booking number. With it and your phone number you can check or cancel this booking.
         </Notice>
         <div className="mt-6 flex flex-wrap gap-2">
           <Button asChild variant="outline"><Link href={asGuest ? "/account" : `/my-booking?ref=${booked.reference}`}>View my booking</Link></Button>
-          <Button onClick={() => { setBooked(null); setTime(null); setForm({ fullName: "", phone: "", email: "", specialRequests: "" }); setSlotVersion((v) => v + 1); }}>
+          <Button onClick={() => { setBooked(null); setTime(null); setForm({ fullName: "", phone: "", email: "", specialRequests: "", paymentRef: "" }); v.reset(); setSlotVersion((v) => v + 1); }}>
             Make another booking
           </Button>
         </div>
@@ -225,19 +246,32 @@ export function BookingWidget({ onBooked }: { onBooked?: () => void } = {}) {
       {time && !asGuest && (
         <Step n={5} title="Your details">
           <div className="grid gap-4 animate-fade-in sm:grid-cols-2">
-            <FormField id="g-name" label="Your name" required error={fieldError(errors, "customer.fullName")}>
+            <FormField id="g-name" label="Your name" required error={v.error("fullName")} onBlur={v.touch("fullName")}>
               {(p) => <Input {...p} autoComplete="name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />}
             </FormField>
-            <FormField id="g-phone" label="Phone number" required error={fieldError(errors, "customer.phone")} hint="We only call if something changes">
+            <FormField id="g-phone" label="Phone number" required error={v.error("phone")} onBlur={v.touch("phone")} hint="We only call if something changes">
               {(p) => <Input {...p} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98200 11001" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />}
             </FormField>
-            <FormField id="g-email" label="Email (optional)" error={fieldError(errors, "customer.email")}>
+            <FormField id="g-email" label="Email (optional)" error={v.error("email")} onBlur={v.touch("email")}>
               {(p) => <Input {...p} type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
             </FormField>
-            <FormField id="g-req" label="Anything we should know? (optional)" error={fieldError(errors, "specialRequests")} hint="Allergies, birthday, high chair…">
+            <FormField id="g-req" label="Anything we should know? (optional)" error={v.error("specialRequests")} onBlur={v.touch("specialRequests")} hint="Allergies, birthday, high chair…">
               {(p) => <Textarea {...p} rows={1} value={form.specialRequests} onChange={(e) => setForm({ ...form, specialRequests: e.target.value })} />}
             </FormField>
           </div>
+        </Step>
+      )}
+
+      {time && needsPayment && area && (
+        <Step n={asGuest ? 5 : 6} title="Pay booking amount">
+          <PaymentScanner
+            amount={area.bookingFee}
+            areaName={area.name}
+            value={form.paymentRef}
+            onChange={(paymentRef) => setForm({ ...form, paymentRef })}
+            error={v.error("paymentRef")}
+            onBlur={v.touch("paymentRef")}
+          />
         </Step>
       )}
 

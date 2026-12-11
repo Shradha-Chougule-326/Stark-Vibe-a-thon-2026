@@ -31,5 +31,5 @@ export const RESTAURANT = {
   maxOnlinePartySize: 10,
   phone: "+91 20 4000 1234",
   /** How the booking amount is handled. There is no online payment in this app. */
-  bookingFeeNote: "Pay at the restaurant. It is adjusted in your final bill.",
+  bookingFeeNote: "You pay it by UPI when booking, and it is deducted from your final bill.",
 } as const;

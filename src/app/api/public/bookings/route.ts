@@ -5,8 +5,8 @@ import { queryOne, withTransaction } from "@/lib/db";
 import { RESTAURANT } from "@/lib/restaurant-config";
 import { GUEST_BOOKING_SELECT, guestBookingSchema, lookupSchema } from "@/server/public-booking";
 import { upsertCustomer } from "@/server/services";
+import { upiRefSchema } from "@/lib/validation";
 import { isValidSlot } from "@/server/slots";
-import { feeForTableSql } from "@/server/sql";
 import { findFreeTables } from "@/server/tables";
 
 /** Public: a guest books a table. The best free table is assigned automatically. */
@@ -35,16 +35,32 @@ export const POST = handle(async (request: Request) => {
     if (duplicate) throw conflict(`You already have a booking at this time (booking number ${duplicate.id}).`);
 
     // Try the best tables in order; the database rejects any overlap, so a race just moves on to the next table.
-    const area = await queryOne<{ name: string }>("SELECT name FROM dining_areas WHERE id = $1 AND is_active", [input.areaId], client);
+    const area = await queryOne<{ name: string; fee: number }>(
+      "SELECT name, booking_fee::float8 AS fee FROM dining_areas WHERE id = $1 AND is_active",
+      [input.areaId],
+      client,
+    );
     if (!area) throw new HttpError(422, "Please choose one of the seating areas.", { areaId: ["Please choose where you would like to sit"] });
+    // Areas with a booking amount need the advance payment's UPI reference before confirming.
+    let paymentRef: string | null = null;
+    if (area.fee > 0) {
+      const ref = upiRefSchema.safeParse(input.paymentRef ?? "");
+      if (!ref.success) {
+        const msg = ref.error.issues[0].message;
+        throw new HttpError(422, "Please pay the booking amount and enter the UPI reference number.", { paymentRef: [msg] });
+      }
+      paymentRef = ref.data;
+    }
     const tables = await findFreeTables(client, { partySize: input.partySize, startsAt, endsAt, onlyAreaId: input.areaId });
     for (const table of tables) {
       await client.query("SAVEPOINT try_table");
       try {
         const { rows } = await client.query<{ id: number }>(
-          `INSERT INTO reservations (customer_id, table_id, party_size, starts_at, ends_at, status, source, special_requests, booking_fee)
-           VALUES ($1, $2, $3, $4, $5, 'confirmed', 'online', $6, ${feeForTableSql("$2::int", "'online'")}) RETURNING id`,
-          [customerId, table.id, input.partySize, startsAt, endsAt, input.specialRequests],
+          `INSERT INTO reservations (customer_id, table_id, party_size, starts_at, ends_at, status, source, special_requests,
+                                     booking_fee, payment_status, payment_ref)
+           VALUES ($1, $2, $3, $4, $5, 'confirmed', 'online', $6, $7, $8, $9) RETURNING id`,
+          [customerId, table.id, input.partySize, startsAt, endsAt, input.specialRequests,
+           area.fee, area.fee > 0 ? "submitted" : "not_required", paymentRef],
         );
         return rows[0].id;
       } catch (err) {

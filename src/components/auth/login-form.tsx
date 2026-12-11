@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, ConciergeBell, Crown, Loader2, LogIn, Mail, UserRound, UserPlus, type LucideIcon } from "lucide-react";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { loginSchema } from "@/lib/validation";
 import { Notice } from "@/components/app/notice";
 import { Button } from "@/components/ui/button";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/api-client";
@@ -27,20 +30,20 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
   const next = useSearchParams().get("next");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  const v = useFormValidation(loginSchema, { email, password });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function signIn(creds: { email: string; password: string }, who = "form") {
+    if (who === "form" && !v.validateAll()) return;
     setBusy(who);
-    setErrors({});
     setMessage(null);
     try {
       const { home } = await apiFetch<{ home: string }>("/api/auth/login", { method: "POST", body: creds });
       router.replace(safeNext(next, home));
       router.refresh();
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       setMessage(errorMessage(err));
       setBusy(null);
     }
@@ -52,12 +55,13 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
       <p className="mt-1 text-muted-foreground">One sign-in for guests and staff. We’ll take you to the right place.</p>
       {next && <Notice tone="info" className="mt-4">Please sign in to open that page.</Notice>}
 
+      <FormValidation value={v}>
       <form onSubmit={(e) => { e.preventDefault(); signIn({ email, password }); }} noValidate className="mt-6 grid gap-4">
         {message && <Notice tone="warning">{message}</Notice>}
-        <FormField id="login-email" label="Email" required error={fieldError(errors, "email")}>
+        <FormField id="login-email" label="Email" required field="email">
           {(p) => <IconInput {...p} icon={Mail} type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </FormField>
-        <FormField id="login-password" label="Password" required error={fieldError(errors, "password")}>
+        <FormField id="login-password" label="Password" required field="password">
           {(p) => <PasswordInput {...p} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
         </FormField>
         <Button type="submit" size="lg" disabled={!!busy} className="mt-1">
@@ -65,6 +69,7 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
           {busy === "form" ? "Signing in…" : "Sign in"}
         </Button>
       </form>
+      </FormValidation>
 
       <div className="my-6 flex items-center gap-3 text-sm text-muted-foreground">
         <span className="h-px flex-1 bg-border" /> New here? <span className="h-px flex-1 bg-border" />

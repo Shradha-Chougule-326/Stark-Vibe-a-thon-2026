@@ -1,14 +1,9 @@
-import { z } from "zod";
 import { handle, HttpError, parseOrThrow, readJson } from "@/lib/api";
 import { verifyPassword } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import type { Role } from "@/lib/permissions";
+import { loginSchema } from "@/lib/validation";
 import { signedInResponse } from "@/server/session";
-
-const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("Please enter your email address")),
-  password: z.string().min(1, "Please enter your password"),
-});
 
 /** Sign in for every role. The response tells the browser where that role's home page is. */
 export const POST = handle(async (request: Request) => {

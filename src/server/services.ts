@@ -69,6 +69,7 @@ const ALLOWED_FROM: Record<ReservationAction, ReservationStatus[]> = {
   complete: ["seated"],
   cancel: ["pending", "confirmed"],
   no_show: ["pending", "confirmed"],
+  mark_paid: ["pending", "confirmed", "seated", "completed"],
 };
 
 const ACTION_LABEL: Record<ReservationAction, string> = {
@@ -77,6 +78,7 @@ const ACTION_LABEL: Record<ReservationAction, string> = {
   complete: "completed",
   cancel: "cancelled",
   no_show: "marked as \"didn't come\"",
+  mark_paid: "marked as paid",
 };
 
 const STATUS_WORD: Record<ReservationStatus, string> = {
@@ -157,6 +159,24 @@ export async function applyReservationAction(
         client,
       );
       await query("UPDATE restaurant_tables SET status = 'occupied' WHERE id = $1", [tableId], client);
+      // An amount added at seating time is still to be paid.
+      await query(
+        "UPDATE reservations SET payment_status = 'due' WHERE id = $1 AND booking_fee > 0 AND payment_status = 'not_required'",
+        [id],
+        client,
+      );
+      return;
+    }
+
+    case "mark_paid": {
+      const pay = await queryOne<{ booking_fee: number; payment_status: string }>(
+        "SELECT booking_fee::float8 AS booking_fee, payment_status FROM reservations WHERE id = $1",
+        [id],
+        client,
+      );
+      if (!pay || pay.booking_fee <= 0) throw conflict("This booking has no booking amount to pay.");
+      if (pay.payment_status === "verified") throw conflict("This booking amount is already marked as paid.");
+      await query("UPDATE reservations SET payment_status = 'verified', paid_at = NOW() WHERE id = $1", [id], client);
       return;
     }
 

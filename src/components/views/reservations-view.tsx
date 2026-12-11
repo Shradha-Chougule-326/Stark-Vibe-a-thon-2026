@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, MessageSquareText, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/app/states";
-import { RESERVATION_STATUS_META, StatusBadge } from "@/components/app/status-badge";
+import { PaymentBadge, RESERVATION_STATUS_META, StatusBadge } from "@/components/app/status-badge";
 import { ReservationActions } from "@/components/features/reservation-actions";
 import { ReservationFormDialog } from "@/components/features/reservation-form-dialog";
 import { Button } from "@/components/ui/button";
@@ -153,7 +153,15 @@ export function ReservationsView() {
                       <StatusBadge kind="reservation" status={r.status} />
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{SOURCE_LABEL[r.source]}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.bookingFee > 0 ? formatMoney(r.bookingFee) : "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {r.bookingFee > 0 ? (
+                        <div className="grid justify-items-end gap-1">
+                          <span className="font-medium tabular-nums">{formatMoney(r.bookingFee)}</span>
+                          <PaymentBadge status={r.paymentStatus} />
+                          {r.paymentRef && <span className="text-xs text-muted-foreground">UTR {r.paymentRef}</span>}
+                        </div>
+                      ) : "—"}
+                    </TableCell>
                     <TableCell>
                       <ReservationActions reservation={r} onChanged={reload} />
                     </TableCell>

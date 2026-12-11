@@ -91,6 +91,7 @@ export const reservationActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("complete") }),
   z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("no_show") }),
+  z.object({ action: z.literal("mark_paid") }),
 ]);
 export type ReservationAction = z.infer<typeof reservationActionSchema>["action"];
 
@@ -125,9 +126,37 @@ export const dateRangeQuerySchema = z.object({
   to: z.iso.datetime({ offset: true }),
 });
 
+/** UPI transaction reference (UTR) shown in the guest's payment app after paying. */
+export const upiRefSchema = z
+  .string({ error: "Please enter the UPI reference number" })
+  .trim()
+  .transform((v) => v.replace(/\s/g, ""))
+  .pipe(z.string().regex(/^\d{12}$/, "Enter the 12-digit UPI reference number (UTR) from your payment app"));
+
 export const passwordSchema = z
   .string()
   .min(8, "Use at least 8 characters")
   .max(72, "Use 72 characters or fewer")
   .regex(/[A-Za-z]/, "Include at least one letter")
   .regex(/[0-9]/, "Include at least one number");
+
+const emailField = z.string().trim().toLowerCase().pipe(z.email("Please enter a valid email, e.g. name@example.com"));
+
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Please enter your email address")),
+  password: z.string().min(1, "Please enter your password"),
+});
+
+export const registerSchema = z.object({
+  fullName: z.string().trim().min(2, "Please enter your name").max(120),
+  email: emailField,
+  phone: phoneSchema,
+  password: passwordSchema,
+});
+
+export const staffCreateSchema = z.object({
+  fullName: z.string().trim().min(2, "Please enter the name").max(120),
+  email: emailField,
+  role: z.enum(["manager", "host"]),
+  password: passwordSchema,
+});

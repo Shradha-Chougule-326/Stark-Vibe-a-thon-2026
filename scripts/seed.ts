@@ -203,6 +203,19 @@ async function main() {
         WHERE t.id = r.table_id AND r.source <> 'walk_in'`,
     );
 
+    // Payment of the booking amount: online guests paid by UPI (finished ones checked by staff,
+    // upcoming ones waiting for a check); phone bookings pay at the restaurant.
+    await client.query(
+      `UPDATE reservations SET
+         payment_status = CASE
+           WHEN booking_fee = 0 THEN 'not_required'
+           WHEN source = 'online' AND status IN ('completed', 'seated') THEN 'verified'
+           WHEN source = 'online' THEN 'submitted'
+           ELSE 'due' END::payment_status,
+         payment_ref = CASE WHEN source = 'online' AND booking_fee > 0 THEN (400000000000 + id * 7919)::text END,
+         paid_at = CASE WHEN source = 'online' AND booking_fee > 0 AND status IN ('completed', 'seated') THEN starts_at - INTERVAL '1 day' END`,
+    );
+
     // Tables with a seated party are occupied; show one being cleaned and one out of service.
     await client.query(
       `UPDATE restaurant_tables SET status = 'occupied'
