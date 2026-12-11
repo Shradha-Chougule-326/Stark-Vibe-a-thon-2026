@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { waitlistInputSchema } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -43,13 +46,15 @@ function WaitlistForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: ()
   const [areaId, setAreaId] = useState("any");
   const [quoted, setQuoted] = useState("15");
   const [notes, setNotes] = useState("");
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  const v = useFormValidation(waitlistInputSchema, {
+    customer, partySize, preferredAreaId: areaId === "any" ? null : Number(areaId), quotedWaitMinutes: quoted, notes,
+  });
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!v.validateAll()) return;
     setBusy(true);
-    setErrors({});
     try {
       await apiFetch("/api/waitlist", {
         method: "POST",
@@ -64,7 +69,7 @@ function WaitlistForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: ()
       toast.success(`${customer.fullName} is on the waiting list.`);
       onSaved();
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       toast.error(errorMessage(err));
     } finally {
       setBusy(false);
@@ -72,13 +77,14 @@ function WaitlistForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: ()
   }
 
   return (
+    <FormValidation value={v}>
     <form onSubmit={submit} noValidate className="grid gap-4">
-      <CustomerFields idPrefix="wl" value={customer} onChange={setCustomer} errors={errors} showEmail={false} />
+      <CustomerFields idPrefix="wl" value={customer} onChange={setCustomer} showEmail={false} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <FormField id="wl-party" label="People" required error={fieldError(errors, "partySize")}>
+        <FormField id="wl-party" label="People" required field="partySize">
           {(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={50} value={partySize} onChange={(e) => setPartySize(e.target.value)} />}
         </FormField>
-        <FormField id="wl-quoted" label="Wait time told (minutes)" error={fieldError(errors, "quotedWaitMinutes")}>
+        <FormField id="wl-quoted" label="Wait time told (minutes)" field="quotedWaitMinutes">
           {(p) => <Input {...p} type="number" inputMode="numeric" min={0} max={240} step={5} value={quoted} onChange={(e) => setQuoted(e.target.value)} />}
         </FormField>
         <FormField id="wl-area" label="Preferred seating" className="col-span-2 sm:col-span-1">
@@ -93,7 +99,7 @@ function WaitlistForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: ()
           )}
         </FormField>
       </div>
-      <FormField id="wl-notes" label="Notes (optional)" error={fieldError(errors, "notes")} hint="For example: needs a high chair">
+      <FormField id="wl-notes" label="Notes (optional)" field="notes" hint="For example: needs a high chair">
         {(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
       </FormField>
       <DialogFooter>
@@ -104,5 +110,6 @@ function WaitlistForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: ()
         </Button>
       </DialogFooter>
     </form>
+    </FormValidation>
   );
 }

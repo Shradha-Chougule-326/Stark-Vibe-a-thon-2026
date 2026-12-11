@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { reservationInputSchema } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -87,20 +90,18 @@ function ReservationForm({
     reservation?.status === "pending" ? "pending" : "confirmed",
   );
   const [specialRequests, setSpecialRequests] = useState(reservation?.specialRequests ?? "");
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
   const [submitting, setSubmitting] = useState(false);
 
   const startsAt = combineDateTime(date, time);
+  const v = useFormValidation(reservationInputSchema, {
+    customer, partySize, startsAt: startsAt ?? "", durationMinutes: duration, tableId, source, status, specialRequests,
+  });
   const debouncedParty = useDebouncedValue(Number(partySize), 300);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!startsAt) {
-      setErrors({ startsAt: ["Choose a valid date and time"] });
-      return;
-    }
+    if (!v.validateAll() || !startsAt) return;
     setSubmitting(true);
-    setErrors({});
     try {
       const body = {
         customer,
@@ -118,7 +119,7 @@ function ReservationForm({
       toast.success(reservation ? "Booking updated." : `Booking saved! ${saved.customerName} is expected at ${formatTime(saved.startsAt)}.`);
       onSaved(saved);
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       toast.error(errorMessage(err));
     } finally {
       setSubmitting(false);
@@ -126,28 +127,29 @@ function ReservationForm({
   }
 
   return (
+    <FormValidation value={v}>
     <form onSubmit={submit} noValidate className="grid gap-5">
       <fieldset className="grid gap-4">
         <legend className="mb-2 font-heading text-base font-semibold text-primary-emphasis">1. Guest</legend>
-        <CustomerFields idPrefix="res" value={customer} onChange={setCustomer} errors={errors} showEmail={!reservation} />
+        <CustomerFields idPrefix="res" value={customer} onChange={setCustomer} showEmail={!reservation} />
       </fieldset>
 
       <fieldset className="grid gap-4">
         <legend className="mb-2 font-heading text-base font-semibold text-primary-emphasis">2. When & where</legend>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <FormField id="res-party" label="People" required error={fieldError(errors, "partySize")}>
+          <FormField id="res-party" label="People" required field="partySize">
             {(p) => (
               <Input {...p} type="number" inputMode="numeric" min={1} max={50} value={partySize}
                 onChange={(e) => setPartySize(e.target.value)} />
             )}
           </FormField>
-          <FormField id="res-date" label="Date" required error={fieldError(errors, "startsAt")}>
+          <FormField id="res-date" label="Date" required field="startsAt">
             {(p) => <Input {...p} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
           </FormField>
           <FormField id="res-time" label="Time" required>
             {(p) => <Input {...p} type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} />}
           </FormField>
-          <FormField id="res-duration" label="Stay length" error={fieldError(errors, "durationMinutes")}>
+          <FormField id="res-duration" label="Stay length" field="durationMinutes">
             {(p) => (
               <Select value={duration} onValueChange={setDuration}>
                 <SelectTrigger {...p} className="w-full">
@@ -180,10 +182,10 @@ function ReservationForm({
               onChange={setTableId}
               allowNone
               currentTable={reservation?.tableId ? { id: reservation.tableId, tableNumber: reservation.tableNumber! } : null}
-              invalid={!!fieldError(errors, "tableId")}
+              invalid={!!v.error("tableId")}
             />
           </div>
-          {fieldError(errors, "tableId") && <p className="text-sm text-destructive">{fieldError(errors, "tableId")}</p>}
+          {v.error("tableId") && <p className="text-sm text-destructive">{v.error("tableId")}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
@@ -218,7 +220,7 @@ function ReservationForm({
           </FormField>
         </div>
 
-        <FormField id="res-requests" label="Special requests (optional)" error={fieldError(errors, "specialRequests")}
+        <FormField id="res-requests" label="Special requests (optional)" field="specialRequests"
           hint="For example: allergies, birthday, window seat">
           {(p) => (
             <Textarea {...p} rows={2} value={specialRequests} onChange={(e) => setSpecialRequests(e.target.value)} />
@@ -236,5 +238,6 @@ function ReservationForm({
         </Button>
       </DialogFooter>
     </form>
+    </FormValidation>
   );
 }

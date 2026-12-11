@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, ConciergeBell, Crown, Loader2, LogIn, Mail, UserRound, UserPlus, type LucideIcon } from "lucide-react";
 import { FormField } from "@/components/app/form-field";
@@ -26,7 +26,6 @@ function safeNext(next: string | null, home: string) {
 }
 
 export function LoginForm({ showDemo }: { showDemo: boolean }) {
-  const router = useRouter();
   const next = useSearchParams().get("next");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,8 +39,8 @@ export function LoginForm({ showDemo }: { showDemo: boolean }) {
     setMessage(null);
     try {
       const { home } = await apiFetch<{ home: string }>("/api/auth/login", { method: "POST", body: creds });
-      router.replace(safeNext(next, home));
-      router.refresh();
+      // Full page load so every screen starts fresh with the new session cookie.
+      window.location.assign(safeNext(next, home));
     } catch (err) {
       if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       setMessage(errorMessage(err));

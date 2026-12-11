@@ -41,3 +41,11 @@ add images and logos as well, staff login dashboard cards have Arriving next, Ta
 
 add field level validation. and give scanner to pay amount that amount will be deducted from total bill before confirm order pay booking amount
 
+## Prompt 10 — 2026-12-11
+
+(pasted) Hydration error: client/server diff on <body> — server-rendered body lacked `location="localhost"` and `cz-shortcut-listen="true"` (src/app/layout.tsx).
+
+## Prompt 11 — 2026-12-11
+
+add skill folder in git ignore and claude folder as well
+

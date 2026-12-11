@@ -36,7 +36,17 @@ Everyone signs in on one page, **`/login`** (hotel photo, show/hide password, on
 ### Booking amount
 - Each seating area has a **fixed amount per booking** (demo: Bar Counter ₹100, Main Hall ₹200, Patio ₹250, Balcony ₹300, Private Dining ₹1,000). Managers change it under **Tables & areas → Edit area → Booking amount (₹)**.
 - The amount is **saved with each booking** (`reservations.booking_fee`), so later price changes don't affect existing bookings. Walk-ins pay ₹0. A staff booking made without a table gets its amount when the guests are seated.
-- There is **no online payment**. Guests are told to "Pay at the restaurant. It is adjusted in your final bill." The wording is in `RESTAURANT.bookingFeeNote` in `src/lib/restaurant-config.ts`.
+- **Scan to pay (UPI):** before confirming, the guest sees a UPI QR code for the exact amount (any UPI app). Phones also get a "Pay with UPI app" button. After paying they enter the **12-digit UPI reference (UTR)**, and the booking can't be confirmed without a valid one. The amount is **deducted from the final bill**.
+- **Staff check:** there's no payment gateway, so the app can't see the bank. The booking shows **"Paid by UPI, to check"** with the UTR. After matching it in the bank app, staff press **Payment received**, and it becomes **Paid**. Phone bookings show **"To pay at restaurant"**, with Payment received in the ⋯ menu.
+- **Setup:** set `UPI_ID` (and `UPI_PAYEE_NAME`) in `.env`. Without it, the QR uses `set-your-upi-id@example`, which cannot receive money, and a "Demo payment details" notice is shown.
+- Payment fields: `reservations.payment_status` (`not_required` / `due` / `submitted` / `verified`), `payment_ref`, `paid_at`.
+
+### Field-level validation
+Every form checks each field as soon as you leave it, using the **same Zod rules as the API** (`src/lib/validation.ts`). Messages are plain ("Please enter a valid phone number, e.g. +91 98200 11001"). On submit, all problems show at once and the cursor moves to the first one. Server-side errors (e.g. "email already exists") appear under the right field too. The pieces are `useFormValidation` + `<FormValidation>` + `<FormField field="…">`.
+
+### Look and feel
+- **Logo and photos:** the Shradha logo (`src/components/app/logo.tsx`, also the browser-tab icon `src/app/icon.svg`). Each seating area has a photo, shown to guests when choosing where to sit; managers can change it under Tables & areas. Photos are listed in `public/images/CREDITS.md`.
+- **Staff screens:** a full-width navbar and footer, and a sidebar that opens and closes with the ☰ button (remembered per browser). The **Today** page has no inner scrollbars: numbers → alerts → Arriving next + Waiting list → all tables.
 
 ### Staff flow
 `/manage` **Today**: numbers, alerts, live **Tables**, **Arriving next** and **Waiting list** on one screen.

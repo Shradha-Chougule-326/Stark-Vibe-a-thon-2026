@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { reservationInputSchema } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -39,13 +42,16 @@ export function WalkInDialog({
 function WalkInForm({ table, onCancel, onSeated }: { table: RestaurantTable; onCancel: () => void; onSeated: () => void }) {
   const [customer, setCustomer] = useState(emptyCustomer);
   const [partySize, setPartySize] = useState(String(Math.min(2, table.maxCapacity)));
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  // startsAt is set when sending; a fixed valid value keeps the rest of the schema checkable.
+  const v = useFormValidation(reservationInputSchema, {
+    customer, partySize, startsAt: "2000-01-01T00:00:00Z", tableId: table.id, source: "walk_in", seatNow: true,
+  });
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!v.validateAll()) return;
     setBusy(true);
-    setErrors({});
     try {
       await apiFetch("/api/reservations", {
         method: "POST",
@@ -63,7 +69,7 @@ function WalkInForm({ table, onCancel, onSeated }: { table: RestaurantTable; onC
       toast.success(`${customer.fullName} is now seated at table ${table.tableNumber}. Enjoy the meal!`);
       onSeated();
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       toast.error(errorMessage(err));
     } finally {
       setBusy(false);
@@ -71,9 +77,10 @@ function WalkInForm({ table, onCancel, onSeated }: { table: RestaurantTable; onC
   }
 
   return (
+    <FormValidation value={v}>
     <form onSubmit={submit} noValidate className="grid gap-4">
-      <CustomerFields idPrefix="walkin" value={customer} onChange={setCustomer} errors={errors} showEmail={false} />
-      <FormField id="walkin-party" label="People" required error={fieldError(errors, "partySize")}
+      <CustomerFields idPrefix="walkin" value={customer} onChange={setCustomer} showEmail={false} />
+      <FormField id="walkin-party" label="People" required field="partySize"
         hint={`Up to ${table.maxCapacity} people`}>
         {(p) => (
           <Input {...p} type="number" inputMode="numeric" min={1} max={table.maxCapacity} value={partySize}
@@ -88,5 +95,6 @@ function WalkInForm({ table, onCancel, onSeated }: { table: RestaurantTable; onC
         </Button>
       </DialogFooter>
     </form>
+    </FormValidation>
   );
 }

@@ -20,8 +20,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`h-full antialiased ${body.variable} ${display.variable}`}>
-      <body className="min-h-full font-sans">
+    // suppressHydrationWarning: browser extensions (e.g. ColorZilla adds cz-shortcut-listen) put their own
+    // attributes on <html>/<body> before React loads. This only ignores attribute differences on these two
+    // elements, one level deep; mismatches inside the app are still reported.
+    <html lang="en" className={`h-full antialiased ${body.variable} ${display.variable}`} suppressHydrationWarning>
+      <body className="min-h-full font-sans" suppressHydrationWarning>
         <TooltipProvider>
           {children}
         </TooltipProvider>

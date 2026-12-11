@@ -46,3 +46,11 @@ next-env.d.ts
 *.tsbuildinfo
 next-env.d.ts
 npm-debug.log*
+
+# Keep the settings template in Git (other .env files stay ignored)
+!.env.example
+*.key
+
+# Claude Code folder and skill folders (local tooling, not part of the app)
+.claude/
+skills/

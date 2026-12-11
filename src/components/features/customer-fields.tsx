@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { UserCheck } from "lucide-react";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import type { Customer } from "@/lib/types";
@@ -22,13 +22,11 @@ export const emptyCustomer: CustomerDraft = { fullName: "", phone: "", email: ""
 export function CustomerFields({
   value,
   onChange,
-  errors,
   idPrefix,
   showEmail = true,
 }: {
   value: CustomerDraft;
   onChange: (next: CustomerDraft) => void;
-  errors: Record<string, string[] | undefined>;
   idPrefix: string;
   showEmail?: boolean;
 }) {
@@ -55,7 +53,7 @@ export function CustomerFields({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <FormField id={`${idPrefix}-phone`} label="Phone" required error={fieldError(errors, "customer.phone")}
+      <FormField id={`${idPrefix}-phone`} label="Phone" required field="customer.phone"
         hint="If the guest has visited before, we fill in their details for you">
         {(p) => (
           <Input
@@ -70,7 +68,7 @@ export function CustomerFields({
           />
         )}
       </FormField>
-      <FormField id={`${idPrefix}-name`} label="Guest name" required error={fieldError(errors, "customer.fullName")}>
+      <FormField id={`${idPrefix}-name`} label="Guest name" required field="customer.fullName">
         {(p) => (
           <Input
             {...p}
@@ -91,7 +89,7 @@ export function CustomerFields({
         </p>
       )}
       {showEmail && (
-        <FormField id={`${idPrefix}-email`} label="Email" error={fieldError(errors, "customer.email")} className="sm:col-span-2">
+        <FormField id={`${idPrefix}-email`} label="Email" field="customer.email" className="sm:col-span-2">
           {(p) => (
             <Input
               {...p}

@@ -3,7 +3,11 @@
 import { useState } from "react";
 import { ConciergeBell, Crown, KeyRound, Loader2, Mail, Plus, Power, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { z } from "zod";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { passwordSchema, staffCreateSchema } from "@/lib/validation";
 import { Notice } from "@/components/app/notice";
 import { PageHeader } from "@/components/app/page-header";
 import { ErrorState, ListSkeleton } from "@/components/app/states";
@@ -18,6 +22,8 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/datetime";
 import type { StaffUser } from "@/lib/types";
+
+const newPasswordSchema = z.object({ password: passwordSchema });
 
 const ROLE_INFO = {
   manager: { label: "Manager", icon: Crown, text: "Everything: service, bookings, guests, tables & areas, staff accounts." },
@@ -117,30 +123,33 @@ export function TeamView() {
 
 function AddStaffDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (o: boolean) => void; onSaved: () => void }) {
   const [form, setForm] = useState({ fullName: "", email: "", role: "host", password: "" });
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
   const [busy, setBusy] = useState(false);
+  const v = useFormValidation(staffCreateSchema, form);
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setForm({ fullName: "", email: "", role: "host", password: "" }); setErrors({}); } }}>
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setForm({ fullName: "", email: "", role: "host", password: "" }); v.reset(); } }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add staff member</DialogTitle>
           <DialogDescription>They sign in with this email and password. Share the password with them in person.</DialogDescription>
         </DialogHeader>
+        <FormValidation value={v}>
         <form noValidate className="grid gap-4" onSubmit={async (e) => {
-          e.preventDefault(); setBusy(true); setErrors({});
+          e.preventDefault();
+          if (!v.validateAll()) return;
+          setBusy(true);
           try {
             await apiFetch("/api/users", { method: "POST", body: form });
             toast.success(`${form.fullName} can now sign in.`);
             onSaved(); onOpenChange(false);
           } catch (err) {
-            if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+            if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
             toast.error(errorMessage(err));
           } finally { setBusy(false); }
         }}>
-          <FormField id="st-name" label="Full name" required error={fieldError(errors, "fullName")}>
+          <FormField id="st-name" label="Full name" required field="fullName">
             {(p) => <IconInput {...p} icon={UserRound} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />}
           </FormField>
-          <FormField id="st-email" label="Email" required error={fieldError(errors, "email")}>
+          <FormField id="st-email" label="Email" required field="email">
             {(p) => <IconInput {...p} icon={Mail} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
           </FormField>
           <FormField id="st-role" label="Role" required>
@@ -154,7 +163,7 @@ function AddStaffDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpen
               </Select>
             )}
           </FormField>
-          <FormField id="st-pass" label="Password" required error={fieldError(errors, "password")} hint="At least 8 characters, with a letter and a number">
+          <FormField id="st-pass" label="Password" required field="password" hint="At least 8 characters, with a letter and a number">
             {(p) => <PasswordInput {...p} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
           </FormField>
           <DialogFooter>
@@ -162,6 +171,7 @@ function AddStaffDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpen
             <Button type="submit" disabled={busy}>{busy && <Loader2 className="animate-spin" aria-hidden="true" />}Add staff member</Button>
           </DialogFooter>
         </form>
+        </FormValidation>
       </DialogContent>
     </Dialog>
   );
@@ -169,26 +179,30 @@ function AddStaffDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpen
 
 function PasswordDialog({ user, onClose }: { user: StaffUser | null; onClose: () => void }) {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const v = useFormValidation(newPasswordSchema, { password });
   return (
-    <Dialog open={user !== null} onOpenChange={(o) => { if (!o) { onClose(); setPassword(""); setError(undefined); } }}>
+    <Dialog open={user !== null} onOpenChange={(o) => { if (!o) { onClose(); setPassword(""); v.reset(); } }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>New password for {user?.fullName}</DialogTitle>
           <DialogDescription>Their old password stops working straight away.</DialogDescription>
         </DialogHeader>
+        <FormValidation value={v}>
         <form noValidate className="grid gap-4" onSubmit={async (e) => {
-          e.preventDefault(); setBusy(true); setError(undefined);
+          e.preventDefault();
+          if (!v.validateAll()) return;
+          setBusy(true);
           try {
             await apiFetch(`/api/users/${user!.id}`, { method: "PATCH", body: { password } });
             toast.success("Password changed.");
             onClose(); setPassword("");
           } catch (err) {
-            setError(err instanceof ApiClientError ? fieldError(err.fieldErrors, "password") ?? err.message : errorMessage(err));
+            if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
+            toast.error(errorMessage(err));
           } finally { setBusy(false); }
         }}>
-          <FormField id="pw-new" label="New password" required error={error} hint="At least 8 characters, with a letter and a number">
+          <FormField id="pw-new" label="New password" required field="password" hint="At least 8 characters, with a letter and a number">
             {(p) => <PasswordInput {...p} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
           </FormField>
           <Notice tone="tip">Share the new password in person, not by message.</Notice>
@@ -197,6 +211,7 @@ function PasswordDialog({ user, onClose }: { user: StaffUser | null; onClose: ()
             <Button type="submit" disabled={busy}>{busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}Save password</Button>
           </DialogFooter>
         </form>
+        </FormValidation>
       </DialogContent>
     </Dialog>
   );

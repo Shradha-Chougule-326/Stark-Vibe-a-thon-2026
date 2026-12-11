@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2, Mail, Phone, UserPlus, UserRound } from "lucide-react";
 import { FormField } from "@/components/app/form-field";
@@ -15,7 +14,6 @@ import { IconInput, PasswordInput } from "./password-input";
 
 /** Guest sign-up: name, email, phone, password. Signs the guest in straight away. */
 export function RegisterForm() {
-  const router = useRouter();
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "" });
   const v = useFormValidation(registerSchema, form);
   const [message, setMessage] = useState<string | null>(null);
@@ -29,8 +27,9 @@ export function RegisterForm() {
     setMessage(null);
     try {
       await apiFetch("/api/auth/register", { method: "POST", body: form });
-      router.replace("/account?welcome=1");
-      router.refresh();
+      // Full page load so the new session cookie is used everywhere.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/account?welcome=1");
     } catch (err) {
       if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       setMessage(errorMessage(err));

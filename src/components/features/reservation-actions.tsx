@@ -15,6 +15,7 @@ import {
 import { useNow } from "@/hooks/use-now";
 import { apiFetch, errorMessage } from "@/lib/api-client";
 import { durationMinutes } from "@/lib/datetime";
+import { formatMoney } from "@/lib/format";
 import type { Reservation } from "@/lib/types";
 import { ReservationFormDialog } from "./reservation-form-dialog";
 import { SeatDialog } from "./seat-dialog";
@@ -77,10 +78,13 @@ export function ReservationActions({ reservation: r, onChanged }: { reservation:
     ) : null;
 
   const canMarkPaid = r.bookingFee > 0 && (r.paymentStatus === "due" || r.paymentStatus === "submitted") && r.status !== "cancelled" && r.status !== "no_show";
+  // Keep the row simple: a button only when a UPI payment needs checking or the guests are already seated;
+  // otherwise "Payment received" sits in the ⋯ menu.
+  const showPaidButton = canMarkPaid && (r.paymentStatus === "submitted" || !upcoming);
 
   return (
     <div className="flex items-center justify-end gap-1.5">
-      {canMarkPaid && (
+      {showPaidButton && (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => run("mark_paid").catch(() => {})}
           title={r.paymentRef ? `Check UPI reference ${r.paymentRef} in your bank app first` : "Use when the guest has paid"}>
           <IndianRupee aria-hidden="true" /> Payment received
@@ -103,6 +107,11 @@ export function ReservationActions({ reservation: r, onChanged }: { reservation:
             <DropdownMenuItem onSelect={() => setSeatOpen(true)}>
               <LayoutGrid aria-hidden="true" /> Seat at a table I choose
             </DropdownMenuItem>
+            {canMarkPaid && !showPaidButton && (
+              <DropdownMenuItem onSelect={() => run("mark_paid").catch(() => {})}>
+                <IndianRupee aria-hidden="true" /> Payment received ({formatMoney(r.bookingFee)})
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => setEditOpen(true)}>
               <Pencil aria-hidden="true" /> Change details
             </DropdownMenuItem>

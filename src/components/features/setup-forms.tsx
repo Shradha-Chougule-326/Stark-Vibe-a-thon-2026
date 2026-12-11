@@ -3,38 +3,38 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
 import { ApiClientError, apiFetch, errorMessage } from "@/lib/api-client";
+import { areaInputSchema, tableInputSchema } from "@/lib/validation";
 import { AREA_IMAGES } from "@/lib/restaurant-config";
 import type { DiningArea, RestaurantTable } from "@/lib/types";
 
-type Errors = Record<string, string[] | undefined>;
-
-/** Shared submit handling: loading state, field errors, toasts. */
-function useSubmit(onDone: () => void) {
-  const [errors, setErrors] = useState<Errors>({});
+/** Shared submit handling: field validation first, then loading state, server errors and toasts. */
+function useSubmit(onDone: () => void, v: ReturnType<typeof useFormValidation>) {
   const [busy, setBusy] = useState(false);
   async function submit(fn: () => Promise<unknown>, success: string) {
+    if (!v.validateAll()) return;
     setBusy(true);
-    setErrors({});
     try {
       await fn();
       toast.success(success);
       onDone();
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
   }
-  return { errors, busy, submit };
+  return { busy, submit };
 }
 
 function ActiveCheckbox({ id, checked, onChange, label }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -79,25 +79,27 @@ function AreaForm({ area, onCancel, onSaved }: { area: DiningArea | null; onCanc
   const [bookingFee, setBookingFee] = useState(String(area?.bookingFee ?? 0));
   const [imagePath, setImagePath] = useState<string>(area?.imagePath ?? "none");
   const [isActive, setIsActive] = useState(area?.isActive ?? true);
-  const { errors, busy, submit } = useSubmit(onSaved);
+  const body = { name, description, sortOrder: Number(sortOrder), isActive, bookingFee: Number(bookingFee), imagePath: imagePath === "none" ? null : imagePath };
+  const v = useFormValidation(areaInputSchema, { ...body, bookingFee });
+  const { busy, submit } = useSubmit(onSaved, v);
 
   return (
+    <FormValidation value={v}>
     <form noValidate className="grid gap-4" onSubmit={(e) => {
       e.preventDefault();
-      const body = { name, description, sortOrder: Number(sortOrder), isActive, bookingFee: Number(bookingFee), imagePath: imagePath === "none" ? null : imagePath };
       submit(
         () => (area ? apiFetch(`/api/areas/${area.id}`, { method: "PUT", body }) : apiFetch("/api/areas", { method: "POST", body })),
         area ? "Area saved." : "New area added.",
       );
     }}>
-      <FormField id="area-name" label="Name" required error={fieldError(errors, "name")}>
+      <FormField id="area-name" label="Name" required field="name">
         {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
       </FormField>
-      <FormField id="area-desc" label="Description" error={fieldError(errors, "description")}>
+      <FormField id="area-desc" label="Description" field="description">
         {(p) => <Textarea {...p} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />}
       </FormField>
       <div className="grid grid-cols-2 items-end gap-4">
-        <FormField id="area-photo" label="Photo shown to guests" error={fieldError(errors, "imagePath")}>
+        <FormField id="area-photo" label="Photo shown to guests" field="imagePath">
           {(p) => (
             <div className="grid grid-cols-[1fr_auto] items-center gap-3">
               <Select value={imagePath} onValueChange={setImagePath}>
@@ -113,16 +115,17 @@ function AreaForm({ area, onCancel, onSaved }: { area: DiningArea | null; onCanc
             </div>
           )}
         </FormField>
-        <FormField id="area-fee" label="Booking amount (₹)" required error={fieldError(errors, "bookingFee")} hint="Fixed amount per booking. 0 = free">
+        <FormField id="area-fee" label="Booking amount (₹)" required field="bookingFee" hint="Fixed amount per booking. 0 = free">
           {(p) => <Input {...p} type="number" inputMode="decimal" min={0} step={50} value={bookingFee} onChange={(e) => setBookingFee(e.target.value)} />}
         </FormField>
-        <FormField id="area-sort" label="Order in lists" error={fieldError(errors, "sortOrder")} hint="1 shows first, 2 next…">
+        <FormField id="area-sort" label="Order in lists" field="sortOrder" hint="1 shows first, 2 next…">
           {(p) => <Input {...p} type="number" min={0} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />}
         </FormField>
         <ActiveCheckbox id="area-active" checked={isActive} onChange={setIsActive} label="Area is open for guests" />
       </div>
       <FormButtons busy={busy} onCancel={onCancel} label={area ? "Save changes" : "Add area"} />
     </form>
+    </FormValidation>
   );
 }
 
@@ -149,22 +152,24 @@ function TableForm({ table, areas, onCancel, onSaved }: { table: RestaurantTable
   const [maxCapacity, setMax] = useState(String(table?.maxCapacity ?? 4));
   const [notes, setNotes] = useState(table?.notes ?? "");
   const [isActive, setIsActive] = useState(table?.isActive ?? true);
-  const { errors, busy, submit } = useSubmit(onSaved);
+  const body = { areaId: Number(areaId), tableNumber, minCapacity: Number(minCapacity), maxCapacity: Number(maxCapacity), notes, isActive };
+  const v = useFormValidation(tableInputSchema, { ...body, areaId, minCapacity, maxCapacity });
+  const { busy, submit } = useSubmit(onSaved, v);
 
   return (
+    <FormValidation value={v}>
     <form noValidate className="grid gap-4" onSubmit={(e) => {
       e.preventDefault();
-      const body = { areaId: Number(areaId), tableNumber, minCapacity: Number(minCapacity), maxCapacity: Number(maxCapacity), notes, isActive };
       submit(
         () => (table ? apiFetch(`/api/tables/${table.id}`, { method: "PUT", body }) : apiFetch("/api/tables", { method: "POST", body })),
         table ? "Table saved." : "New table added.",
       );
     }}>
       <div className="grid grid-cols-2 gap-4">
-        <FormField id="tbl-number" label="Table number" required error={fieldError(errors, "tableNumber")}>
+        <FormField id="tbl-number" label="Table number" required field="tableNumber">
           {(p) => <Input {...p} value={tableNumber} onChange={(e) => setTableNumber(e.target.value)} placeholder="e.g. M7" />}
         </FormField>
-        <FormField id="tbl-area" label="Area" required error={fieldError(errors, "areaId")}>
+        <FormField id="tbl-area" label="Area" required field="areaId">
           {(p) => (
             <Select value={areaId} onValueChange={setAreaId}>
               <SelectTrigger {...p} className="w-full"><SelectValue placeholder="Choose area" /></SelectTrigger>
@@ -174,18 +179,19 @@ function TableForm({ table, areas, onCancel, onSaved }: { table: RestaurantTable
             </Select>
           )}
         </FormField>
-        <FormField id="tbl-min" label="Fewest people" required error={fieldError(errors, "minCapacity")}>
+        <FormField id="tbl-min" label="Fewest people" required field="minCapacity">
           {(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={50} value={minCapacity} onChange={(e) => setMin(e.target.value)} />}
         </FormField>
-        <FormField id="tbl-max" label="Most people" required error={fieldError(errors, "maxCapacity")}>
+        <FormField id="tbl-max" label="Most people" required field="maxCapacity">
           {(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={50} value={maxCapacity} onChange={(e) => setMax(e.target.value)} />}
         </FormField>
       </div>
-      <FormField id="tbl-notes" label="Notes (optional)" error={fieldError(errors, "notes")}>
+      <FormField id="tbl-notes" label="Notes (optional)" field="notes">
         {(p) => <Textarea {...p} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />}
       </FormField>
       <ActiveCheckbox id="tbl-active" checked={isActive} onChange={setIsActive} label="Table is in use (untick to hide it from bookings)" />
       <FormButtons busy={busy} onCancel={onCancel} label={table ? "Save changes" : "Add table"} />
     </form>
+    </FormValidation>
   );
 }

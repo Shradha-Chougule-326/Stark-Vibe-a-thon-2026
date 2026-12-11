@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { FormField, fieldError } from "@/components/app/form-field";
+import { FormField } from "@/components/app/form-field";
+import { FormValidation } from "@/components/app/form-validation";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { customerInputSchema } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -40,13 +43,13 @@ function CustomerForm({ customer, onCancel, onSaved }: { customer: Customer | nu
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [email, setEmail] = useState(customer?.email ?? "");
   const [notes, setNotes] = useState(customer?.notes ?? "");
-  const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  const v = useFormValidation(customerInputSchema, { fullName, phone, email, notes });
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!v.validateAll()) return;
     setBusy(true);
-    setErrors({});
     try {
       const body = { fullName, phone, email, notes };
       if (customer) await apiFetch(`/api/customers/${customer.id}`, { method: "PUT", body });
@@ -54,7 +57,7 @@ function CustomerForm({ customer, onCancel, onSaved }: { customer: Customer | nu
       toast.success(customer ? "Guest details saved." : "Guest added.");
       onSaved();
     } catch (err) {
-      if (err instanceof ApiClientError) setErrors(err.fieldErrors);
+      if (err instanceof ApiClientError) v.setServerErrors(err.fieldErrors);
       toast.error(errorMessage(err));
     } finally {
       setBusy(false);
@@ -62,19 +65,20 @@ function CustomerForm({ customer, onCancel, onSaved }: { customer: Customer | nu
   }
 
   return (
+    <FormValidation value={v}>
     <form onSubmit={submit} noValidate className="grid gap-4">
-      <FormField id="cust-name" label="Full name" required error={fieldError(errors, "fullName")}>
+      <FormField id="cust-name" label="Full name" required field="fullName">
         {(p) => <Input {...p} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />}
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id="cust-phone" label="Phone" required error={fieldError(errors, "phone")}>
+        <FormField id="cust-phone" label="Phone" required field="phone">
           {(p) => <Input {...p} type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
         </FormField>
-        <FormField id="cust-email" label="Email" error={fieldError(errors, "email")}>
+        <FormField id="cust-email" label="Email" field="email">
           {(p) => <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </FormField>
       </div>
-      <FormField id="cust-notes" label="Notes (optional)" error={fieldError(errors, "notes")} hint="For example: allergies, favourite table, needs wheelchair access">
+      <FormField id="cust-notes" label="Notes (optional)" field="notes" hint="For example: allergies, favourite table, needs wheelchair access">
         {(p) => <Textarea {...p} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />}
       </FormField>
       <DialogFooter>
@@ -85,5 +89,6 @@ function CustomerForm({ customer, onCancel, onSaved }: { customer: Customer | nu
         </Button>
       </DialogFooter>
     </form>
+    </FormValidation>
   );
 }

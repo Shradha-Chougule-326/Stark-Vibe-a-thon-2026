@@ -34,7 +34,7 @@ export type CustomerInput = z.infer<typeof customerInputSchema>;
 export const areaInputSchema = z.object({
   name: z.string().trim().min(2, "Please enter the name").max(80),
   description: optionalText(500),
-  sortOrder: z.coerce.number().int().min(0).max(999).default(0),
+  sortOrder: z.coerce.number({ error: "Please enter a number" }).int("Please use a whole number").min(0, "Use 0 or more").max(999, "Use 999 or less").default(0),
   isActive: z.boolean().default(true),
   /** Fixed amount (₹) charged per booking in this area. */
   imagePath: z
@@ -48,15 +48,15 @@ export const areaInputSchema = z.object({
 
 export const tableInputSchema = z
   .object({
-    areaId: id,
+    areaId: z.coerce.number({ error: "Please choose an area" }).int().positive("Please choose an area"),
     tableNumber: z
       .string()
       .trim()
       .min(1, "Please enter a table number")
       .max(20)
       .regex(/^[A-Za-z0-9-]+$/, "Use only letters, numbers or a dash, e.g. M7"),
-    minCapacity: z.coerce.number().int().min(1, "At least 1 seat").max(50),
-    maxCapacity: z.coerce.number().int().min(1, "At least 1 seat").max(50),
+    minCapacity: z.coerce.number({ error: "Please enter a number" }).int("Please use a whole number").min(1, "At least 1 seat").max(50, "50 seats at most"),
+    maxCapacity: z.coerce.number({ error: "Please enter a number" }).int("Please use a whole number").min(1, "At least 1 seat").max(50, "50 seats at most"),
     isActive: z.boolean().default(true),
     notes: optionalText(500),
   })
@@ -74,9 +74,9 @@ export const tableStatusUpdateSchema = z.object({
 export const reservationInputSchema = z.object({
   customer: customerInputSchema,
   tableId: id.optional().nullable(),
-  partySize: z.coerce.number().int().min(1, "Please enter at least 1 person").max(50, "We can take at most 50 people in one booking"),
+  partySize: z.coerce.number({ error: "Please enter the number of people" }).int("Please use a whole number").min(1, "Please enter at least 1 person").max(50, "We can take at most 50 people in one booking"),
   startsAt: z.iso.datetime({ offset: true, error: "Please choose a date and time" }),
-  durationMinutes: z.coerce.number().int().min(30).max(360).default(90),
+  durationMinutes: z.coerce.number().int().min(30, "At least 30 minutes").max(360, "6 hours at most").default(90),
   source: z.enum(RESERVATION_SOURCES).default("phone"),
   specialRequests: optionalText(1000),
   status: z.enum(["pending", "confirmed"]).default("confirmed"),
@@ -97,9 +97,9 @@ export type ReservationAction = z.infer<typeof reservationActionSchema>["action"
 
 export const waitlistInputSchema = z.object({
   customer: customerInputSchema,
-  partySize: z.coerce.number().int().min(1, "Please enter at least 1 person").max(50, "We can take at most 50 people in one booking"),
+  partySize: z.coerce.number({ error: "Please enter the number of people" }).int("Please use a whole number").min(1, "Please enter at least 1 person").max(50, "We can take at most 50 people in one booking"),
   preferredAreaId: id.optional().nullable(),
-  quotedWaitMinutes: z.coerce.number().int().min(0).max(240).default(15),
+  quotedWaitMinutes: z.coerce.number({ error: "Please enter minutes" }).int("Please use whole minutes").min(0, "Use 0 or more").max(240, "4 hours (240 minutes) at most").default(15),
   notes: optionalText(500),
 });
 
