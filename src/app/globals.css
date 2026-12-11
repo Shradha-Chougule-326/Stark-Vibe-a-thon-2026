@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-emphasis: var(--success-emphasis);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-emphasis: var(--warning-emphasis);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-emphasis: var(--info-emphasis);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-emphasis: var(--danger-emphasis);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-emphasis: var(--primary-emphasis);
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-neutral-emphasis: var(--neutral-emphasis);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-heading: var(--font-display), Georgia, serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * "Grand Hotel" theme — luxury navy + gold on warm ivory
+ * (ui-ux-pro-max: Hotel/Hospitality palette). Status colours use soft
+ * background + dark text pairs that pass WCAG AA (4.5:1).
+ */
+:root {
+  --background: #faf8f3;
+  --foreground: #1c2333;
+  --card: #ffffff;
+  --card-foreground: #1c2333;
+  --popover: #ffffff;
+  --popover-foreground: #1c2333;
+  --primary: #1e3a8a;
+  --primary-foreground: #ffffff;
+  --secondary: #f3eee3;
+  --secondary-foreground: #1c2333;
+  --muted: #f4f1ea;
+  --muted-foreground: #5b6170;
+  --accent: #fbf3e0;
+  --accent-foreground: #6b4a06;
+  --destructive: #c0262d;
+  --border: #e7e1d4;
+  --input: #d6cfbf;
+  --ring: #1e3a8a;
+  --radius: 0.75rem;
+
+  --gold: #a16207;
+  --gold-soft: #fdf3d7;
+
+  --success: #15803d;
+  --success-subtle: #dcf3e4;
+  --success-emphasis: #14532d;
+  --warning: #d97706;
+  --warning-subtle: #fef1d6;
+  --warning-emphasis: #78350f;
+  --info: #0e7490;
+  --info-subtle: #d9f2f7;
+  --info-emphasis: #164e63;
+  --danger-subtle: #fde2e2;
+  --danger-emphasis: #7f1d1d;
+  --primary-subtle: #e3e9f8;
+  --primary-emphasis: #172b6b;
+  --neutral-subtle: #ebe8e1;
+  --neutral-emphasis: #3f3b34;
+
+  --chart-1: #1e3a8a;
+  --chart-2: #15803d;
+  --chart-3: #d97706;
+  --chart-4: #c0262d;
+  --chart-5: #78716c;
+  --sidebar: #14224f;
+  --sidebar-foreground: #eef1f8;
+  --sidebar-primary: #d4a537;
+  --sidebar-primary-foreground: #14224f;
+  --sidebar-accent: #1f3170;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #24367a;
+  --sidebar-ring: #d4a537;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+  button, a, [role="button"] {
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fade-in 220ms ease-out both;
+  }
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
